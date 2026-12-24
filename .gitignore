@@ -1,0 +1,17 @@
+# Build artifacts
+*.exe
+*.o
+*.obj
+*.out
+build/
+bin/
+
+# Raw assignment archive / local reference materials
+BTL/
+BTL.zip
+
+# IDE / OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
