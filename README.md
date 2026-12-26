@@ -29,7 +29,8 @@ d-s-a/
 │   ├── standard/          # Bộ dữ liệu chuẩn 02_Maze + expected.csv
 │   └── custom/            # Các test case nhóm tự xây dựng (custom_multibranch.txt, ...)
 ├── tests/
-│   └── test_dfs.cpp       # [TV3] Bộ kiểm thử & benchmark DFS [ĐÃ HOÀN THÀNH]
+│   ├── test_dfs.cpp       # [TV3] Bộ kiểm thử & benchmark DFS [ĐÃ HOÀN THÀNH]
+│   └── test_io.cpp        # [TV1] Kiểm thử đọc file, báo lỗi và hiển thị [ĐÃ HOÀN THÀNH]
 ├── Makefile               # Biên dịch nhanh toàn bộ dự án
 └── README.md
 ```
@@ -40,7 +41,7 @@ d-s-a/
 
 | Thành viên | GitHub | Nhánh phụ trách | File code chính | Trạng thái |
 | :--- | :--- | :--- | :--- | :---: |
-| **TV1** | `@maverik00-a` | `feat/io-and-display` | `maze_io.h/.cpp`, `main.cpp` | Đang chờ |
+| **TV1** | `@maverik00-a` | `feat/io-and-display` | `maze_io.h/.cpp`, `main.cpp`, `test_io.cpp`, `loi_*.txt`, `khong_loi_ra.txt` | **Hoàn thành** |
 | **TV2** | `@vuongkhanhchi1401-web` | `feat/bfs-and-benchmark` | `bfs_solver.h/.cpp`, `benchmark.h/.cpp` | Đang chờ |
 | **TV3** | `@nguyenvanphongbgg1-collab` | `feat/dfs-and-order-analysis` | `maze_types.h`, `dfs_solver.h/.cpp`, `test_dfs.cpp`, `custom_multibranch.txt` | **Hoàn thành** |
 | **TV4** | `@viethung0829-ai` | `feat/astar-and-validator` | `astar_solver.h/.cpp` | Đang chờ |
@@ -60,13 +61,32 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude src/main.cpp src/m
 # Biên dịch & chạy bộ test độc lập của TV3 (DFS + 4 thứ tự hướng)
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude src/dfs_solver.cpp tests/test_dfs.cpp -o build/test_dfs.exe
 .\build\test_dfs.exe
+
+# Biên dịch & chạy bộ test của TV1 (đọc file, báo lỗi, hiển thị)
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude src/maze_io.cpp src/dfs_solver.cpp tests/test_io.cpp -o build/test_io.exe
+.\build\test_io.exe
 ```
 
 ### Trên Linux / macOS / MSYS2 (có `make`)
 ```bash
 make            # Biên dịch build/maze_app
 make test_dfs   # Biên dịch và chạy kiểm thử DFS
+make test_io    # Biên dịch và chạy kiểm thử đọc file, hiển thị
 ```
+
+### Tham số của `maze_app`
+```bash
+./build/maze_app                                        # Menu
+./build/maze_app data/standard/sample.txt               # Chạy cả 3 thuật toán
+./build/maze_app data/standard/maze10_0.txt --algo bfs --steps 10 --color
+./build/maze_app data/custom/custom_multibranch.txt --algo orders   # DFS với 4 thứ tự hướng
+./build/maze_app --benchmark
+```
+
+- `--algo`: `bfs`, `dfs`, `astar`, `all` (mặc định) hoặc `orders`.
+- `--steps N`: in quá trình tìm đường, cứ N ô đã xét in một lần. `--color`: tô màu bản đồ.
+- Trên bản đồ kết quả, `*` là đường đi cuối cùng, `+` là ô đã xét nhưng không thuộc đường đi.
+- Mã thoát: `0` có lối ra, `1` sai tham số, `2` bản đồ sai dữ liệu, `3` hợp lệ nhưng không có lối ra.
 
 ---
 
