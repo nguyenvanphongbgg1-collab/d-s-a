@@ -6,72 +6,41 @@
 #include <vector>
 
 #include "astar_solver.h"
+#include "bfs_solver.h"
+#include "maze_io.h"
 #include "maze_types.h"
 
-namespace {
-
-// Hàm đọc bản đồ từ file .txt vào struct Maze
-bool loadMazeFromFile(const std::string& filepath, Maze& maze) {
-    std::ifstream fin(filepath);
-    if (!fin.is_open()) {
-        return false;
-    }
-
-    maze.grid.clear();
-    std::string line;
-    int r = 0;
-    while (std::getline(fin, line)) {
-        if (!line.empty() && line.back() == '\r') {
-            line.pop_back();
-        }
-        if (line.empty()) {
-            continue;
-        }
-        for (int c = 0; c < static_cast<int>(line.size()); ++c) {
-            if (line[c] == 'S') {
-                maze.start = Point{r, c};
-            } else if (line[c] == 'E') {
-                maze.end = Point{r, c};
-            }
-        }
-        maze.grid.push_back(line);
-        ++r;
-    }
-
-    maze.rows = static_cast<int>(maze.grid.size());
-    maze.cols = maze.rows > 0 ? static_cast<int>(maze.grid[0].size()) : 0;
-    return maze.rows > 0 && maze.cols > 0;
-}
-
-} // namespace
-
 int main() {
-    // 1. Kiểm chứng trên bản đồ bẫy chữ U (custom_utrap.txt)
-    Maze utrap;
-    if (loadMazeFromFile("data/custom/custom_utrap.txt", utrap)) {
-        SolveResult res = solveAStar(utrap);
-        PathValidationResult val = validatePath(utrap, res.path);
+    std::cout << "=== [TV4] A* (MANHATTAN) & PATH VALIDATOR TEST SUITE ===\n";
 
-        assert(res.found && "A* phai tim duoc duong tren custom_utrap.txt");
-        assert(val.isValid && "Duong di A* tren custom_utrap.txt phai hop le");
-        assert(res.steps == static_cast<int>(res.path.size()) - 1);
+    // 1. Kiểm chứng trên bản đồ bẫy chữ U (custom_utrap.txt) và so sánh số ô xét với BFS
+    {
+        const MazeLoadResult loaded = loadMazeFromFile("data/custom/custom_utrap.txt");
+        assert(loaded.ok && "custom_utrap.txt phai hop le");
 
-        std::cout << "[PASS] custom_utrap.txt | steps = " << res.steps
-                  << " | explored = " << res.exploredCount << "\n";
-    } else {
-        std::cerr << "[WARN] Khong mo duoc data/custom/custom_utrap.txt\n";
+        const SolveResult astarRes = solveAStar(loaded.maze);
+        const SolveResult bfsRes = solveBFS(loaded.maze);
+        const PathValidationResult val = validatePath(loaded.maze, astarRes.path);
+
+        assert(astarRes.found && "A* phai tim duoc duong tren custom_utrap.txt");
+        assert(val.valid && "Duong di A* tren custom_utrap.txt phai hop le");
+        assert(astarRes.steps == bfsRes.steps);
+        assert(astarRes.steps == static_cast<int>(astarRes.path.size()) - 1);
+
+        std::cout << "[PASS] custom_utrap.txt | steps = " << astarRes.steps
+                  << " | A* explored = " << astarRes.exploredCount
+                  << " | BFS explored = " << bfsRes.exploredCount << "\n";
     }
 
-    // 2. Kiểm chứng với bộ expected.csv (bạn có thể đổi đường dẫn nếu repo đặt ở data/expected.csv)
-    std::ifstream fCsv("data/expected.csv");
-    if (!fCsv.is_open()) {
-        fCsv.open("expected.csv");
-    }
+    // 2. Kiểm chứng toàn bộ 13 case chuẩn trong data/standard/expected.csv
+    {
+        std::ifstream fCsv("data/standard/expected.csv");
+        assert(fCsv.is_open() && "Khong mo duoc data/standard/expected.csv");
 
-    if (fCsv.is_open()) {
         std::string line;
         std::getline(fCsv, line); // bỏ dòng tiêu đề CSV
 
+        int passedCases = 0;
         while (std::getline(fCsv, line)) {
             if (!line.empty() && line.back() == '\r') {
                 line.pop_back();
@@ -81,31 +50,43 @@ int main() {
             }
 
             std::stringstream ss(line);
-            std::string mapPath, expectedStepsStr;
-            std::getline(ss, mapPath, ',');
+            std::string caseName;
+            std::string expectedStepsStr;
+            std::getline(ss, caseName, ',');
             std::getline(ss, expectedStepsStr, ',');
 
-            Maze maze;
-            if (!loadMazeFromFile(mapPath, maze)) {
-                continue;
-            }
+            const std::string mapPath = "data/standard/" + caseName + ".txt";
+            const MazeLoadResult loaded = loadMazeFromFile(mapPath);
+            assert(loaded.ok && "Ban do trong expected.csv phai hop le");
 
-            SolveResult res = solveAStar(maze);
-            PathValidationResult val = validatePath(maze, res.path);
+            const SolveResult res = solveAStar(loaded.maze);
+            const int expectedSteps = std::stoi(expectedStepsStr);
 
-            int expectedSteps = std::stoi(expectedStepsStr);
             assert(res.found == (expectedSteps >= 0));
+            assert(res.steps == expectedSteps);
             if (res.found) {
-                assert(res.steps == expectedSteps);
-                assert(val.isValid);
+                const PathValidationResult val = validatePath(loaded.maze, res.path);
+                assert(val.valid && "Duong di A* phai vuot qua validatePath");
             }
 
-            std::cout << "[PASS] " << mapPath << " | steps = " << res.steps
+            ++passedCases;
+            std::cout << "[PASS] " << caseName << " | steps = " << res.steps
                       << " | explored = " << res.exploredCount << "\n";
         }
-    } else {
-        std::cout << "[INFO] Chua tim thay file expected.csv tai data/expected.csv hoac expected.csv\n";
+        assert(passedCases == 13);
     }
 
+    // 3. Kiểm chứng âm tính cho validatePath (đường rỗng, đi chéo, xuyên tường)
+    {
+        const MazeLoadResult loaded = loadMazeFromFile("data/standard/sample.txt");
+        assert(loaded.ok);
+
+        assert(!validatePath(loaded.maze, {}).valid);
+        assert(!validatePath(loaded.maze, {loaded.maze.start, Point{1, 1}, loaded.maze.end}).valid);
+        assert(!validatePath(loaded.maze, {loaded.maze.start, Point{0, 1}, Point{0, 2}, Point{0, 3}, loaded.maze.end}).valid);
+        std::cout << "[PASS] validatePath negative checks (empty, wall, diagonal/jump)\n";
+    }
+
+    std::cout << "[ALL A* & VALIDATOR TESTS PASSED]\n";
     return 0;
 }
