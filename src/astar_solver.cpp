@@ -7,18 +7,14 @@
 #include <string>
 #include <vector>
 
-// ============================================================================
-// PHỤ TRÁCH: Thành viên 4 (@viethung0829-ai) — nhánh feat/astar-and-validator
-// ============================================================================
-
 namespace {
 
 struct AStarNode {
     Point pos;
-    int g;
+    int g; // Số bước thực tế từ maze.start
     int f; // f = g + h
 
-    // Min-heap: ưu tiên f nhỏ hơn; nếu bằng nhau ưu tiên h (f - g) nhỏ hơn
+    // Min-heap: ưu tiên f nhỏ nhất; nếu f bằng nhau, ưu tiên h (f - g) nhỏ hơn
     bool operator>(const AStarNode& other) const {
         if (f != other.f) {
             return f > other.f;
@@ -27,6 +23,7 @@ struct AStarNode {
     }
 };
 
+// Heuristic Manhattan: h(r, c) = |r - end.row| + |c - end.col|
 int manhattan(const Point& a, const Point& b) {
     return std::abs(a.row - b.row) + std::abs(a.col - b.col);
 }
@@ -60,7 +57,6 @@ SolveResult solveAStar(const Maze& maze) {
         std::vector<bool>(static_cast<std::size_t>(cols), false)
     );
 
-    // 3. Lưu gScore[R][C], parent[R][C], moveTaken[R][C]
     std::vector<std::vector<int>> gScore(
         static_cast<std::size_t>(rows),
         std::vector<int>(static_cast<std::size_t>(cols), INF)
@@ -74,7 +70,7 @@ SolveResult solveAStar(const Maze& maze) {
         std::vector<char>(static_cast<std::size_t>(cols), '\0')
     );
 
-    // 2. Min-heap std::priority_queue sắp theo f = g + h
+    // Min-heap sắp xếp theo f = g + h tăng dần
     std::priority_queue<AStarNode, std::vector<AStarNode>, std::greater<AStarNode>> pq;
 
     gScore[maze.start.row][maze.start.col] = 0;
@@ -92,7 +88,7 @@ SolveResult solveAStar(const Maze& maze) {
         const int r = cur.pos.row;
         const int c = cur.pos.col;
 
-        // 4. Nếu đã đóng (visitedMask[r][c]) thì bỏ qua
+        // Bỏ qua nếu ô đã đóng (tránh xử lý lặp bản sao cũ trong priority_queue)
         if (result.visitedMask[r][c]) {
             continue;
         }
@@ -100,8 +96,8 @@ SolveResult solveAStar(const Maze& maze) {
         result.exploredCount++;
         result.exploredOrder.push_back(cur.pos);
 
-        // Nếu chạm maze.end -> đặt found = true và truy vết đường đi + hướng đi
-        if (cur.pos.row == maze.end.row && cur.pos.col == maze.end.col) {
+        // Chạm đích -> truy vết đường đi và hướng đi
+        if (r == maze.end.row && c == maze.end.col) {
             result.found = true;
 
             std::vector<Point> revPath;
@@ -120,11 +116,11 @@ SolveResult solveAStar(const Maze& maze) {
 
             result.path = std::move(revPath);
             result.steps = static_cast<int>(result.path.size()) - 1;
-            result.directions = revMoves; // Lưu ý: đổi tên nếu SolveResult dùng tên khác (vd: result.moves)
+            result.directions = revMoves; // Lưu ý: đổi tên nếu SolveResult dùng tên khác (vd: moves)
             return result;
         }
 
-        // 5. Cập nhật 4 ô kề nếu gScore mới nhỏ hơn gScore hiện tại
+        // Duyệt 4 ô kề
         for (int i = 0; i < 4; ++i) {
             int nr = r + dr[i];
             int nc = c + dc[i];
@@ -152,7 +148,7 @@ SolveResult solveAStar(const Maze& maze) {
 }
 
 PathValidationResult validatePath(const Maze& maze, const std::vector<Point>& path) {
-    // 1. Kiểm tra path không rỗng, bắt đầu ở maze.start, kết thúc ở maze.end
+    // 1. Kiểm tra path không rỗng, path.front() == maze.start, path.back() == maze.end
     if (path.empty()) {
         return PathValidationResult{false, "Duong di rong"};
     }
@@ -163,7 +159,7 @@ PathValidationResult validatePath(const Maze& maze, const std::vector<Point>& pa
         return PathValidationResult{false, "Khong ket thuc tai maze.end"};
     }
 
-    // 2 & 3. Kiểm tra biên, tường '#' và bước đi hợp lệ
+    // 2. Duyệt từng ô để kiểm tra biên, tường '#' và tính hợp lệ của từng bước đi
     for (std::size_t i = 0; i < path.size(); ++i) {
         const Point& p = path[i];
 
@@ -174,10 +170,12 @@ PathValidationResult validatePath(const Maze& maze, const std::vector<Point>& pa
             return PathValidationResult{false, "Co o di xuyen tuong '#'"};
         }
 
+        // 3. Kiểm tra bước liên tiếp (không đi chéo, không nhảy cóc: |dr| + |dc| == 1)
         if (i > 0) {
             const Point& prev = path[i - 1];
-            int dist = std::abs(p.row - prev.row) + std::abs(p.col - prev.col);
-            if (dist != 1) {
+            int dr = std::abs(p.row - prev.row);
+            int dc = std::abs(p.col - prev.col);
+            if (dr + dc != 1) {
                 return PathValidationResult{false, "Buoc di khong hop le (khong phai 1 o theo 4 huong)"};
             }
         }
